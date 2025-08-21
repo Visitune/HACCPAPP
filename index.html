@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HACCP SPA – MVP Sprint A</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <style>
+    :root{
+      --bg:#0b1220; --panel:#121a2b; --panel-2:#0e1526; --muted:#8ea3b0; --accent:#7cd1ff; --ok:#3ddc97; --warn:#ffd166; --bad:#ff6b6b;
+      --border: #223047; --code:#10192e; --badge:#1a2540;
+      --font: ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,"Helvetica Neue",Arial,"Noto Sans","Apple Color Emoji","Segoe UI Emoji";
+      --mono: ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,Liberation Mono,monospace;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;background:linear-gradient(180deg,#0b1220,#0a0f1a);color:#e8f1f5;font-family:var(--font)}
+    header{
+      position:sticky;top:0;z-index:10;background:rgba(11,18,32,.9);backdrop-filter:blur(6px);
+      border-bottom:1px solid var(--border);padding:14px 18px;display:flex;gap:16px;align-items:center;justify-content:space-between
+    }
+    h1{font-size:18px;margin:0;letter-spacing:.3px}
+    .pill{background:var(--badge);padding:6px 10px;border:1px solid var(--border);border-radius:999px;color:#cfe7ff;font-size:12px}
+    main{max-width:1200px;margin:20px auto;padding:0 16px;display:grid;grid-template-columns:1.2fr .8fr;gap:16px}
+    .card{background:var(--panel);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+    .card h2{font-size:14px;margin:0;padding:12px 14px;border-bottom:1px solid var(--border);background:var(--panel-2);color:#d7e8ff}
+    .card .content{padding:12px}
+    textarea{width:100%;min-height:440px;background:var(--code);color:#d7e8ff;border:1px solid var(--border);border-radius:10px;padding:12px;font-family:var(--mono);font-size:12.5px;line-height:1.45}
+    .row{display:flex;gap:10px;flex-wrap:wrap}
+    button,input[type="file"],select{background:#16223b;color:#e8f1f5;border:1px solid var(--border);border-radius:10px;padding:8px 12px;font-size:13px}
+    button{cursor:pointer}
+    button.primary{background:linear-gradient(180deg,#1d2d50,#1a2746);border-color:#2a3b5c}
+    button:disabled{opacity:.5;cursor:not-allowed}
+    .muted{color:var(--muted);font-size:12px}
+    .kpi{display:flex;gap:10px;flex-wrap:wrap}
+    .kpi .tile{background:#12203a;border:1px solid var(--border);border-radius:10px;padding:10px 12px}
+    code.inline{background:#0d1528;border:1px solid var(--border);padding:2px 6px;border-radius:6px}
+    ul.clean{margin:8px 0 0 18px}
+    .log{max-height:260px;overflow:auto;border:1px solid var(--border);border-radius:10px;background:#0d1528;padding:10px;font-family:var(--mono);font-size:12px}
+    .list{max-height:220px;overflow:auto}
+    .list-item{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border:1px solid var(--border);border-radius:10px;margin-bottom:8px;background:#0e1730}
+    .badge{font-size:11px;padding:3px 8px;border-radius:999px;border:1px solid var(--border);background:#12203a;color:#cfe7ff}
+    .ok{color:var(--ok)} .warn{color:var(--warn)} .bad{color:var(--bad)}
+    .help{font-size:12px;color:#c6d7e3}
+    footer{max-width:1200px;margin:20px auto 40px;padding:0 16px;color:#a6c0cf;font-size:12px}
+    a{color:#9cd6ff}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>HACCP SPA – MVP Sprint A <span class="pill">Codex 2020 • UE 852/2004 (+2021/382) • ISO 22000/PRP/OPRP/CCP (FSSC)</span></h1>
+    <div class="row">
+      <button class="primary" id="btnNew">Nouvelle analyse</button>
+      <button id="btnPretty">Formater JSON</button>
+      <button id="btnValidate">Valider (Schema v1)</button>
+      <button id="btnHash">Calculer Hash</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>Éditeur JSON – <span class="muted">analysis.json</span></h2>
+      <div class="content">
+        <textarea id="jsonEditor" spellcheck="false"></textarea>
+        <div class="row" style="margin-top:10px">
+          <div class="kpi">
+            <div class="tile">Hash actuel: <span id="hashVal" class="muted">—</span></div>
+            <div class="tile">Validation: <span id="schemaStatus" class="badge">non vérifié</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Package ZIP & stockage local</h2>
+      <div class="content">
+        <div class="row">
+          <input type="file" id="zipImport" accept=".zip" />
+          <button id="btnImport">Importer ZIP</button>
+          <button class="primary" id="btnExport">Exporter ZIP</button>
+        </div>
+        <p class="help">Le package comporte <code class="inline">manifest.json</code>, <code class="inline">analysis.json</code> et un dossier <code class="inline">attachments/</code> (facultatif). Le manifeste inclut l'empreinte <code class="inline">sha256</code> d'<code class="inline">analysis.json</code>.</p>
+
+        <div class="row" style="margin-top:4px">
+          <input type="file" id="attachInput" multiple />
+          <button id="btnClearAttach">Vider pièces jointes</button>
+        </div>
+        <div class="list" id="attachList"></div>
+
+        <hr style="border-color:var(--border)">
+        <div class="row">
+          <button id="btnSave">Enregistrer dans IndexedDB</button>
+          <button id="btnRefresh">Rafraîchir la liste</button>
+        </div>
+        <div class="list" id="dbList"></div>
+
+        <h3 style="font-size:13px;margin-top:10px;color:#cfe7ff">Audit trail</h3>
+        <div class="log" id="auditLog"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div>
+      <b>Notes conformité :</b> Ce MVP aligne la structure documentaire sur le <i>Codex CXC 1-1969 (rév. 2020)</i>,
+      les exigences générales d'hygiène UE (852/2004, mod. 2021/382) et l’articulation <i>PRP/OPRP/CCP</i> (ISO 22000, FSSC). 
+      L’éditeur évoluera pour intégrer arbres de décision, limites critiques, surveillance et validations.
+    </div>
+  </footer>
+
+  <!-- Dépendances minimes côté client -->
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/ajv@8/dist/ajv.min.js"></script>
+
+  <script>
+  // =============================
+  // Utils
+  // =============================
+  const $ = (sel)=>document.querySelector(sel);
+  const enc = new TextEncoder();
+
+  async function sha256Hex(str){
+    const buf = await crypto.subtle.digest('SHA-256', enc.encode(str));
+    const bytes = Array.from(new Uint8Array(buf));
+    return bytes.map(b=>b.toString(16).padStart(2,'0')).join('');
+  }
+
+  function nowISO(){ return new Date().toISOString(); }
+
+  function pushAudit(obj, action, details){
+    obj.audit_trail = obj.audit_trail || [];
+    obj.audit_trail.push({ ts: nowISO(), user: 'local-user', action, details });
+  }
+
+  function renderAudit(obj){
+    const log = $('#auditLog');
+    const arr = (obj && obj.audit_trail) ? obj.audit_trail.slice().reverse() : [];
+    log.innerHTML = arr.map(x=>`[${x.ts}] ${x.user} – ${x.action} :: ${typeof x.details==='string'?x.details:JSON.stringify(x.details)}`).join('\n');
+  }
+
+  function pretty(str){
+    try{ return JSON.stringify(JSON.parse(str), null, 2); } catch(e){ return str; }
+  }
+
+  function downloadBlob(name, blob){
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name; a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  // =============================
+  // Schema v1 (draft-07 style)
+  // =============================
+  const SCHEMA_V1 = {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "HACCP Analysis",
+    "type": "object",
+    "required": ["organization","team","product_scope","process_graph","hazard_assessment"],
+    "properties": {
+      "organization": {
+        "type": "object",
+        "properties": { "name": {"type":"string"}, "site": {"type":"string"} },
+        "required": ["name"]
+      },
+      "team": { "type": "array", "items": { "type":"object", "properties": {"name":{"type":"string"},"role":{"type":"string"}}, "required":["name","role"] } },
+      "product_scope": { "type":"object", "properties": {"name":{"type":"string"},"market":{"type":"string"}}, "required":["name"] },
+      "process_graph": {
+        "type":"object",
+        "properties": {
+          "nodes": { "type":"array", "items": { "type":"object", "properties": {"id":{"type":"string"},"type":{"type":"string","enum":["step","merge","split"]},"name":{"type":"string"}}, "required":["id","type","name"] } },
+          "edges": { "type":"array", "items": { "type":"object", "properties": {"from":{"type":"string"},"to":{"type":"string"}}, "required":["from","to"] } }
+        },
+        "required":["nodes","edges"]
+      },
+      "hazard_assessment": {
+        "type":"array",
+        "items": {
+          "type":"object",
+          "properties": {
+            "node_id": {"type":"string"},
+            "hazards": {
+              "type":"array",
+              "items": {
+                "type":"object",
+                "properties": {
+                  "category": {"type":"string","enum":["micro","chemical","physical","allergen","radio"]},
+                  "name": {"type":"string"},
+                  "reasoning": {"type":"string"},
+                  "scores": {"type":"object","properties": {"S":{"type":"integer"},"P":{"type":"integer"},"D":{"type":"integer"}}, "required":["S","P","D"] },
+                  "decision_result": {"type":"string","enum":["PRP","OPRP","CCP"]},
+                  "controls": {
+                    "type":"array",
+                    "items": {"type":"object","properties": {"type":{"type":"string"},"name":{"type":"string"},"critical_limits":{"type":"string"},"monitoring":{"type":"string"}}}
+                  }
+                },
+                "required":["category","name","scores"]
+              }
+            }
+          },
+          "required":["node_id","hazards"]
+        }
+      },
+      "audit_trail": {"type":"array","items": {"type":"object","properties": {"ts":{"type":"string","format":"date-time"},"user":{"type":"string"},"action":{"type":"string"},"details":{}}}}
+    }
+  };
+
+  const ajv = new Ajv({allErrors:true, strict:false});
+  const validate = ajv.compile(SCHEMA_V1);
+
+  function validateCurrent(){
+    try{
+      const obj = JSON.parse($('#jsonEditor').value);
+      const valid = validate(obj);
+      const s = $('#schemaStatus');
+      if(valid){ s.textContent = 'valide'; s.style.color = 'var(--ok)'; }
+      else{ s.textContent = 'erreurs ('+validate.errors.length+')'; s.style.color = 'var(--bad)'; }
+      return {valid, errors: validate.errors||[], obj};
+    }catch(e){
+      const s = $('#schemaStatus'); s.textContent = 'JSON invalide'; s.style.color = 'var(--bad)';
+      return {valid:false, errors:[{message:e.message}], obj:null};
+    }
+  }
+
+  // =============================
+  // IndexedDB (packages)
+  // =============================
+  const DB_NAME='haccp_app'; const STORE='packages';
+  function openDB(){
+    return new Promise((res,rej)=>{
+      const req = indexedDB.open(DB_NAME,1);
+      req.onupgradeneeded = ()=>{ const db=req.result; if(!db.objectStoreNames.contains(STORE)){ db.createObjectStore(STORE,{keyPath:'id'}); } };
+      req.onsuccess = ()=>res(req.result); req.onerror = ()=>rej(req.error);
+    });
+  }
+  async function dbPut(record){ const db=await openDB(); return new Promise((res,rej)=>{ const tx=db.transaction(STORE,'readwrite'); tx.objectStore(STORE).put(record); tx.oncomplete=()=>res(); tx.onerror=()=>rej(tx.error); }); }
+  async function dbGetAll(){ const db=await openDB(); return new Promise((res,rej)=>{ const tx=db.transaction(STORE,'readonly'); const req=tx.objectStore(STORE).getAll(); req.onsuccess=()=>res(req.result||[]); req.onerror=()=>rej(req.error); }); }
+  async function dbDelete(id){ const db=await openDB(); return new Promise((res,rej)=>{ const tx=db.transaction(STORE,'readwrite'); tx.objectStore(STORE).delete(id); tx.oncomplete=()=>res(); tx.onerror=()=>rej(tx.error); }); }
+
+  async function refreshList(){
+    const list = $('#dbList'); list.innerHTML='';
+    const all = await dbGetAll();
+    all.sort((a,b)=> (b.updated_at||'').localeCompare(a.updated_at||''));
+    for(const it of all){
+      const div=document.createElement('div'); div.className='list-item';
+      const left=document.createElement('div');
+      left.innerHTML = `<b>${it.name||'Sans titre'}</b><br><span class="muted">id:</span> <code class="inline">${it.id}</code> · <span class="muted">maj:</span> ${it.updated_at}`;
+      const right=document.createElement('div');
+      const btnLoad=document.createElement('button'); btnLoad.textContent='Charger'; btnLoad.onclick=()=>{ $('#jsonEditor').value = JSON.stringify(it.analysis,null,2); renderAudit(it.analysis); $('#hashVal').textContent=it.hash||'—'; };
+      const btnDel=document.createElement('button'); btnDel.textContent='Supprimer'; btnDel.onclick=async()=>{ await dbDelete(it.id); refreshList(); };
+      right.append(btnLoad, btnDel); div.append(left,right); list.append(div);
+    }
+  }
+
+  // =============================
+  // Attachments (in-memory)
+  // =============================
+  let attachments = [];
+  $('#attachInput').addEventListener('change', (e)=>{
+    attachments = Array.from(e.target.files||[]);
+    renderAttach();
+  });
+  $('#btnClearAttach').addEventListener('click', ()=>{ attachments=[]; $('#attachInput').value=""; renderAttach(); });
+
+  function renderAttach(){
+    const box = $('#attachList'); box.innerHTML='';
+    if(!attachments.length){ box.innerHTML = '<span class="muted">Aucune pièce jointe</span>'; return; }
+    for(const f of attachments){
+      const div=document.createElement('div'); div.className='list-item';
+      div.innerHTML = `<div>${f.name} <span class="badge">${Math.round(f.size/1024)} Ko</span></div>`;
+      box.append(div);
+    }
+  }
+
+  // =============================
+  // ZIP Import/Export
+  // =============================
+  async function exportZip(){
+    const parsed = validateCurrent(); if(!parsed.valid){ alert('JSON invalide ou non conforme au schéma.'); return; }
+    const analysisStr = JSON.stringify(parsed.obj, null, 2);
+    const hash = await sha256Hex(analysisStr);
+    const manifest = {
+      schema_version: '1.0.0', app_version: '0.1.0', created_at: nowISO(),
+      profiles: ['Codex-2020','EU-852/2004+2021/382','ISO22000:2018','FSSC-v6','BRCGS-I9','IFS-v8'],
+      hash: 'sha256-'+hash
+    };
+
+    const zip = new JSZip();
+    zip.file('manifest.json', JSON.stringify(manifest, null, 2));
+    zip.file('analysis.json', analysisStr);
+
+    if(attachments.length){
+      const folder = zip.folder('attachments');
+      for(const f of attachments){ folder.file(f.name, f); }
+    }
+
+    const content = await zip.generateAsync({type:'blob'});
+    const name = (parsed.obj?.product_scope?.name || 'haccp-analysis') + '_package.zip';
+    downloadBlob(name, content);
+
+    // audit + hash display
+    $('#hashVal').textContent = 'sha256-' + hash;
+    pushAudit(parsed.obj, 'export-zip', {name, bytes: content.size});
+    renderAudit(parsed.obj);
+  }
+
+  async function importZipFile(file){
+    const zip = await JSZip.loadAsync(file);
+    const manifestStr = await zip.file('manifest.json').async('string');
+    const analysisStr = await zip.file('analysis.json').async('string');
+    const manifest = JSON.parse(manifestStr);
+    const obj = JSON.parse(analysisStr);
+
+    // Collect attachments names for info only (content stays in the zip unless re-exported)
+    attachments = [];
+    const attFolder = zip.folder('attachments');
+    if(attFolder){
+      // List files; rehydrate as Blobs for future re-export
+      const files = Object.values(attFolder.files);
+      for(const f of files){ if(!f.dir){ const blob = await f.async('blob'); blob.name = f.name.split('/').pop(); attachments.push(new File([blob], blob.name)); } }
+    }
+    renderAttach();
+
+    // Hash check
+    const calcHash = 'sha256-' + await sha256Hex(JSON.stringify(obj));
+    const ok = (manifest.hash === calcHash);
+
+    $('#jsonEditor').value = JSON.stringify(obj, null, 2);
+    $('#hashVal').textContent = calcHash + (ok ? ' ✅' : ' ⚠️ diff');
+    const parsed = validateCurrent();
+    pushAudit(obj, 'import-zip', { name: file.name, hash_ok: ok });
+    renderAudit(obj);
+  }
+
+  // =============================
+  // Templates / New analysis
+  // =============================
+  function newAnalysisTemplate(){
+    return {
+      organization: { name: "Site A", site: "FR-0001" },
+      team: [ { name: "Responsable Qualité", role: "HACCP Lead" } ],
+      product_scope: { name: "Produit X", market: "UE" },
+      process_graph: {
+        nodes: [
+          { id:"n1", type:"step", name:"Réception MP"},
+          { id:"n2", type:"step", name:"Stockage froid"},
+          { id:"n3", type:"step", name:"Préparation"},
+          { id:"n4", type:"step", name:"Cuisson"},
+          { id:"n5", type:"step", name:"Refroidissement"},
+          { id:"n6", type:"step", name:"Conditionnement"}
+        ],
+        edges: [
+          { from:"n1", to:"n2" },
+          { from:"n2", to:"n3" },
+          { from:"n3", to:"n4" },
+          { from:"n4", to:"n5" },
+          { from:"n5", to:"n6" }
+        ]
+      },
+      hazard_assessment: [
+        { node_id:"n4", hazards: [
+          { category:"micro", name:"Salmonella", reasoning:"MP à risque; inactivation par cuisson",
+            scores:{S:5,P:3,D:3}, decision_result:"CCP",
+            controls:[{type:"CCP", name:"Cuisson ≥75°C/1 min", critical_limits:"T° cœur ≥75°C/60s", monitoring:"Sonde étalonnée / chaque lot"}]
+          }
+        ]}
+      ],
+      audit_trail: [ { ts: nowISO(), user: 'local-user', action:'init', details:'template v1'} ]
+    };
+  }
+
+  // =============================
+  // Events
+  // =============================
+  $('#btnNew').addEventListener('click', ()=>{ const obj=newAnalysisTemplate(); $('#jsonEditor').value=JSON.stringify(obj,null,2); renderAudit(obj); $('#schemaStatus').textContent='non vérifié'; $('#schemaStatus').style.color=''; $('#hashVal').textContent='—'; attachments=[]; renderAttach(); });
+  $('#btnPretty').addEventListener('click', ()=>{ $('#jsonEditor').value = pretty($('#jsonEditor').value); });
+  $('#btnValidate').addEventListener('click', ()=>{ const r=validateCurrent(); if(!r.valid){ alert('Erreurs de schéma: \n'+ (r.errors||[]).map(e=>`- ${e.instancePath||''} ${e.message}`).join('\n')); } });
+  $('#btnHash').addEventListener('click', async()=>{ const txt=$('#jsonEditor').value; try{ const hex=await sha256Hex(txt); $('#hashVal').textContent='sha256-'+hex; }catch(e){ alert('Erreur hash: '+e.message); } });
+
+  $('#btnExport').addEventListener('click', exportZip);
+  $('#btnImport').addEventListener('click', async()=>{ const f=$('#zipImport').files[0]; if(!f){ alert('Sélectionne un fichier ZIP'); return; } await importZipFile(f); });
+
+  $('#btnSave').addEventListener('click', async()=>{
+    const parsed = validateCurrent(); if(!parsed.valid){ alert('JSON invalide / schéma non conforme.'); return; }
+    const hash = await sha256Hex(JSON.stringify(parsed.obj));
+    const rec = { id: crypto.randomUUID(), name: parsed.obj?.product_scope?.name || 'Sans titre', analysis: parsed.obj, hash: 'sha256-'+hash, updated_at: nowISO() };
+    await dbPut(rec);
+    pushAudit(rec.analysis, 'save-db', {id: rec.id});
+    await dbPut({...rec, analysis: rec.analysis});
+    await refreshList();
+  });
+  $('#btnRefresh').addEventListener('click', refreshList);
+
+  // Boot
+  (async function(){
+    // If nothing loaded yet, start with a template for convenience
+    const obj = newAnalysisTemplate();
+    $('#jsonEditor').value = JSON.stringify(obj, null, 2);
+    renderAudit(obj);
+    await refreshList();
+    renderAttach();
+  })();
+
+  </script>
+</body>
+</html>
